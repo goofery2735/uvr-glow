@@ -1,0 +1,8 @@
+# uvr-glow runtime deps, pinned to what the bundled models were verified on.
+# audio-separator pulls torch/torchaudio itself; the CUDA build is what the
+# GPU path expects.
+pywebview==6.2.1
+audio-separator==0.47.0
+mutagen==1.48.1
+PyYAML==6.0.3
+tqdm==4.70.1

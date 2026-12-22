@@ -1,0 +1,15 @@
+worker-stderr.log
+worker-stderr.log.old
+app.log
+app.log.old
+settings.json
+settings.json.*.bak
+settings.json.bak
+.venv/
+hyperace_roformer.py
+hyperace_roformer.part
+models/
+__pycache__/
+*.pyc
+.pytest_cache/
+pip-before-triton.txt

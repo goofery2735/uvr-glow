@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>uvr-glow</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='10' fill='%2317b3a6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=12">
+</head>
+<body>
+<div class="bg" id="bg">
+  <canvas id="bgCanvas" class="bg-canvas"></canvas>
+</div>
+
+<header class="titlebar pywebview-drag-region">
+  <div class="brand">uvr-glow</div>
+  <div class="titlebar-mid"></div>
+  <div class="win-buttons">
+    <button class="win-btn" id="win-settings" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-2.87 1.2v.17a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6h.08A1.7 1.7 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.08a1.7 1.7 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+    </button>
+    <button class="win-btn" id="win-min" aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M2.5 6h7"/></svg></button>
+    <button class="win-btn close" id="win-close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
+  </div>
+</header>
+
+<main class="app">
+  <section class="track-card" id="track-card" tabindex="0" role="button" aria-label="Load a song">
+    <div class="art">
+      <div class="art-empty" id="art-empty"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+      <img id="art-img" alt="" hidden>
+    </div>
+    <div class="track-meta">
+      <h1 class="title" id="title">Drop a song here</h1>
+      <p class="artist" id="artist">or click to choose one</p>
+      <p class="track-info" id="track-info"></p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="block">
+      <span class="lbl">Sound</span>
+      <div class="seg" id="sound-row" role="group" aria-label="Sound"></div>
+      <p class="hint" id="sound-note"></p>
+      <div class="fold" id="model-fold" hidden>
+        <div class="model-pick">
+          <div class="dropdown" id="model-dd">
+            <button class="dd-field" id="model-field" type="button" aria-label="Model">
+              <span id="model-value">Loading models</span>
+              <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <ul class="dd-list" id="model-list" role="listbox"></ul>
+          </div>
+          <p class="hint" id="model-hint"></p>
+        </div>
+      </div>
+    </div>
+
+    <button class="switch-row" id="delimit" type="button" aria-pressed="false">
+            <span class="switch-text"><span class="switch-title">De-limiter</span><span class="switch-note" id="delimit-note">Brings back the punch that loud mastering squashed out</span></span>
+            <span class="toggle"><span class="knob"></span></span>
+          </button>
+
+    <div class="fold" id="stem-fold">
+      <div class="block">
+        <span class="lbl">Keep</span>
+        <div class="seg" id="stem-row" role="group" aria-label="Keep"></div>
+      </div>
+    </div>
+
+    <div>
+      <button class="go-btn" id="go" type="button" disabled>
+        <span id="go-label">Separate</span>
+      </button>
+      <div class="fold" id="run" hidden>
+        <div class="run-inner">
+          <div class="progress-track" id="progress-track"><div class="progress-fill" id="progress-fill"></div><div class="progress-shimmer"></div></div>
+          <div class="run-line"><span id="status-text" role="status"></span><span class="progress-pct" id="progress-pct"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="fold" id="player" hidden><div class="player">
+    <div class="np">
+      <div class="np-art"><img id="np-art" alt="" hidden><svg viewBox="0 0 24 24" id="np-art-empty"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+      <div class="np-meta">
+        <div class="np-title" id="np-title">Nothing playing</div>
+        <div class="np-artist" id="np-artist"></div>
+        <div class="np-album" id="np-album"></div>
+      </div>
+      <div class="np-controls">
+        <button class="np-btn" id="np-prev" type="button" aria-label="Previous result" title="Previous result"><svg viewBox="0 0 24 24"><path d="M11 6v12L3 12zM20 6v12l-8-6z"/></svg></button>
+        <button class="np-btn np-play" id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" id="play-icon"><path d="M7 4.5v15l12.5-7.5z"/></svg></button>
+        <button class="np-btn" id="np-next" type="button" aria-label="Next result" title="Next result"><svg viewBox="0 0 24 24"><path d="M13 6v12l8-6zM4 6v12l8-6z"/></svg></button>
+      </div>
+    </div>
+    <div class="np-seek">
+      <span id="time-now">0:00</span>
+      <input class="seek" id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+      <span id="time-total">0:00</span>
+    </div>
+  </div></section>
+
+  <section class="foot">
+    <div class="foot-row">
+      <button class="text-btn" id="log-toggle" type="button" aria-expanded="false" aria-controls="log-fold">Details <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button class="text-btn" id="open-folder-btn" type="button">Open folder</button>
+    </div>
+    <div class="fold" id="log-fold" hidden><div class="log" id="log"></div></div>
+  </section>
+</main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-scrim" id="sheet-scrim"></div>
+  <div class="sheet-panel" role="dialog" aria-label="Settings">
+    <div class="sheet-head">
+      <span class="sheet-title">Settings</span>
+      <button class="win-btn" id="sheet-close" type="button" aria-label="Close settings"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div class="choice">
+        <span class="switch-title">Save to</span>
+        <button class="path-field" id="out-browse" type="button"><span id="out-dir">not set</span><b>Change</b></button>
+      </div>
+      <div class="choice">
+        <span class="switch-title">File type</span>
+        <div class="seg" id="format-row" role="group" aria-label="File type"></div>
+      </div>
+
+      <div class="drawer">
+        <button class="drawer-head" type="button" aria-expanded="false" aria-controls="drawer-deep">
+          <span class="switch-text"><span class="switch-title">Deep clean</span><span class="switch-note">What the Deep clean sound does</span></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="fold" id="drawer-deep" hidden><div class="drawer-body">
+          <div class="choice">
+            <span class="switch-title">Models to mix</span>
+            <div class="blend-list" id="blend-list"></div>
+            <p class="switch-note" id="blend-note"></p>
+          </div>
+          <div class="choice">
+            <span class="switch-title">How hard to clean</span>
+            <div class="seg" id="preset-row" role="group" aria-label="How hard to clean"></div>
+            <p class="switch-note" id="preset-note"></p>
+          </div>
+          <div class="choice">
+            <span class="switch-title">How to mix them</span>
+            <div class="seg" id="combine-row" role="group" aria-label="How to mix them"></div>
+            <p class="switch-note" id="combine-note"></p>
+          </div>
+          <button class="switch-row" id="vocal-sweep" type="button" aria-pressed="false">
+            <span class="switch-text"><span class="switch-title">Vocal sweep</span><span class="switch-note">One more pass that hunts for leftover vocals</span></span>
+            <span class="toggle"><span class="knob"></span></span>
+          </button>
+          <button class="switch-row" id="repetition-fill" type="button" aria-pressed="false">
+            <span class="switch-text"><span class="switch-title">Repetition fill</span><span class="switch-note">Rebuilds gaps from other times the same bar plays</span></span>
+            <span class="toggle"><span class="knob"></span></span>
+          </button>
+          <button class="switch-row" id="stem-restore" type="button" aria-pressed="false">
+            <span class="switch-text"><span class="switch-title">Protect drums and bass</span><span class="switch-note">Runs Demucs as well, so it takes longer</span></span>
+            <span class="toggle"><span class="knob"></span></span>
+          </button>
+          <button class="switch-row" id="fullness" type="button" aria-pressed="false">
+            <span class="switch-text"><span class="switch-title">Fullness chain</span><span class="switch-note">Fills holes and matches the loudness of the song</span></span>
+            <span class="toggle"><span class="knob"></span></span>
+          </button>
+        </div></div>
+      </div>
+
+      <div class="drawer">
+        <button class="drawer-head" type="button" aria-expanded="false" aria-controls="drawer-tune">
+          <span class="switch-text"><span class="switch-title">Fine tuning</span><span class="switch-note">Extra passes, glue, overlap, levels</span></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="fold" id="drawer-tune" hidden><div class="drawer-body">
+          <div class="choice">
+            <span class="switch-title">Extra passes</span>
+            <div class="seg" id="tta-row" role="group" aria-label="Extra passes"></div>
+            <p class="switch-note" id="tta-note"></p>
+          </div>
+          <button class="switch-row" id="glue" type="button" aria-pressed="false">
+            <span class="switch-text"><span class="switch-title">Glue</span><span class="switch-note">Adds 10% of the original song back in. Not used by Blend</span></span>
+            <span class="toggle"><span class="knob"></span></span>
+          </button>
+          <div class="fold" id="glue-fold" hidden><div class="choice">
+            <span class="switch-title">What glue puts back</span>
+            <div class="seg" id="fold-row" role="group" aria-label="What glue puts back"></div>
+            <p class="switch-note" id="fold-note"></p>
+          </div></div>
+          <label class="num-row" for="overlap"><span class="switch-title">Overlap, 2 to 12</span><input class="num-field" id="overlap" type="number" min="2" max="12" step="1"></label>
+          <label class="num-row" for="pitch"><span class="switch-title">Pitch shift, semitones</span><input class="num-field" id="pitch" type="number" min="-24" max="24" step="1"></label>
+          <label class="num-row" for="norm"><span class="switch-title">Peak limit</span><input class="num-field" id="norm" type="number" min="0.1" max="1" step="0.05"></label>
+          <label class="num-row" for="amp"><span class="switch-title">Minimum peak</span><input class="num-field" id="amp" type="number" min="0" max="1" step="0.05"></label>
+        </div></div>
+      </div>
+
+      <div class="drawer">
+        <button class="drawer-head" type="button" aria-expanded="false" aria-controls="drawer-speed">
+          <span class="switch-text"><span class="switch-title">Speed</span><span class="switch-note">Graphics card and memory</span></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="fold" id="drawer-speed" hidden><div class="drawer-body">
+          <button class="switch-row" id="gpu" type="button" aria-pressed="false">
+            <span class="switch-text"><span class="switch-title">Use the graphics card</span><span class="switch-note">Much faster than the processor</span></span>
+            <span class="toggle"><span class="knob"></span></span>
+          </button>
+          <button class="switch-row" id="gpu-first" type="button" aria-pressed="false">
+            <span class="switch-text"><span class="switch-title">Go ahead of other GPU apps</span><span class="switch-note">Takes priority over things like a miner while it works</span></span>
+            <span class="toggle"><span class="knob"></span></span>
+          </button>
+          <button class="switch-row" id="autocast" type="button" aria-pressed="false">
+            <span class="switch-text"><span class="switch-title">Half precision</span><span class="switch-note">Faster and uses less memory</span></span>
+            <span class="toggle"><span class="knob"></span></span>
+          </button>
+          <button class="switch-row" id="compile" type="button" aria-pressed="false">
+            <span class="switch-text"><span class="switch-title">Speed-up (Triton)</span><span class="switch-note">The first song takes longer while it prepares</span></span>
+            <span class="toggle"><span class="knob"></span></span>
+          </button>
+          <button class="switch-row" id="override-seg" type="button" aria-pressed="false">
+            <span class="switch-text"><span class="switch-title">Custom chunk size</span><span class="switch-note">Off means each model uses its own, which is best</span></span>
+            <span class="toggle"><span class="knob"></span></span>
+          </button>
+          <div class="fold" id="segment-fold" hidden><label class="num-row" for="segment"><span class="switch-title">Chunk size</span><input class="num-field" id="segment" type="number" min="32" max="8000" step="32"></label></div>
+        </div></div>
+      </div>
+
+      <button class="text-btn" id="reset" type="button">Reset everything</button>
+    </div>
+  </div>
+</div>
+
+<script src="liquid.js?v=13"></script>
+<script src="app.js?v=9"></script>
+</body>
+</html>

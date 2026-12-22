@@ -1,0 +1,29 @@
+{
+    "MelBand Roformer | Flowers v10 by Gabox": {
+        "inst_gaboxFlowersV10.ckpt": "inst_gaboxFlowersV10.yaml"
+    },
+    "MelBand Roformer | Karaoke v2 by Gabox": {
+        "Karaoke_GaboxV2.ckpt": "karaokegabox.yaml"
+    },
+    "MelBand Roformer | Fullness": {
+        "Fullness.ckpt": "Fullness.yaml"
+    },
+    "MelBand Roformer | Deux by Becruily": {
+        "becruily_deux.ckpt": "config_deux_becruily.yaml"
+    },
+    "BS Roformer | Instrumental HyperACE v2": {
+        "bs_roformer_inst_hyperacev2.ckpt": "bs_roformer_inst_hyperacev2.yaml"
+    },
+    "BS Roformer | Vocals HyperACE v2": {
+        "bs_roformer_voc_hyperacev2.ckpt": "bs_roformer_voc_hyperacev2.yaml"
+    },
+    "MelBand Roformer | Instrumental by Gabox": {
+        "inst_gabox.ckpt": "inst_gabox.yaml"
+    },
+    "BS Roformer | Leap Xe Instrumental": {
+        "bs_leap_xe_inst.ckpt": "leap_xe_config_inst.yaml"
+    },
+    "BS Roformer | De-limiter by Becruily": {
+        "becruily_delimit.ckpt": "config_becruily_delimit.yaml"
+    }
+}
