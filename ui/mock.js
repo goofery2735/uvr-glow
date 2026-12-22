@@ -110,7 +110,6 @@
     amplification: 0.0,
     output_dir: "D:\\Music",
     blend: false,
-    delimit: false,
     deep_clean: true,
     vocal_sweep: false,
     repetition_fill: true,
@@ -294,14 +293,13 @@
     api: {
       async get_state() {
         // the same keys app.Api.get_state returns; ?mock&bare is a models folder
-        // without the blend's second model or the de-limiter
+        // without the blend's second model
         const bare = /[?&]bare\b/.test(location.search);
         return {
           models: bare ? MODELS.filter((m) => !m.file.startsWith("bs_leap")) : MODELS,
           settings,
           track: lastTrack,
           blend_missing: bare ? ["BS Roformer | Leap Xe Instrumental"] : [],
-          delimit_ready: !bare,
         };
       },
       async pick_file() {

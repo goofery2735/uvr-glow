@@ -1274,7 +1274,7 @@ def test_every_setting_the_ui_writes_is_real_and_in_the_preview():
 
     html, js, mock = _ui()
     toggles = re.findall(r'\{ id: "([\w-]+)", key: "(\w+)" \}', js)
-    assert {key for _, key in toggles} >= {"delimit", "glue", "gpu", "vocal_sweep", "use_torch_compile"}
+    assert {key for _, key in toggles} >= {"glue", "gpu", "vocal_sweep", "use_torch_compile"}
     for element, key in toggles:
         assert f'id="{element}"' in html, element
         assert key in engine.DEFAULT_SETTINGS, key

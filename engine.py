@@ -48,7 +48,6 @@ class Settings(TypedDict):
     amplification: float
     output_dir: str
     blend: bool
-    delimit: bool
     deep_clean: bool
     vocal_sweep: bool
     glue: bool
@@ -296,9 +295,6 @@ DEFAULT_SETTINGS = {
     # The plain average of the two best instrumental models, see _blend_run. Off
     # by default because it needs both files in the models folder.
     "blend": False,
-    # Undo the mastering limiter before separating, see _delimit_input. Another
-    # model file, so off until it is asked for.
-    "delimit": False,
     "deep_clean": True,
     "vocal_sweep": False,
     "glue": True,
@@ -904,8 +900,8 @@ def list_models() -> list[ModelInfo]:
         yaml_path = MODELS_DIR / entry["yaml"]
         if not ckpt_path.exists() or not yaml_path.exists():
             continue
-        # The de-limiter is a pre-step with its own switch. It never splits a
-        # song, so it must not show up as a model or take a deep clean seat.
+        # A de-limiter never splits a song (amripper has the switch for it), so
+        # one left in the folder must not show up or take a deep clean seat.
         if is_delimiter(entry["ckpt"]):
             continue
         stems, target, stems_pretty = read_stems(yaml_path)
@@ -967,18 +963,6 @@ def blend_models(models: Sequence[ModelInfo] | None = None) -> tuple[list[ModelI
         else:
             found.append(match)
     return found, missing
-
-
-def delimit_model() -> str | None:
-    """The de-limiter's checkpoint name when it and its config are on disk."""
-    for entry in model_entries():
-        if (
-            is_delimiter(entry["ckpt"])
-            and (MODELS_DIR / entry["ckpt"]).exists()
-            and (MODELS_DIR / entry["yaml"]).exists()
-        ):
-            return entry["ckpt"]
-    return None
 
 
 VOCAL_STEMS = {"vocals", "vocal", "voice"}
@@ -1772,8 +1756,6 @@ def warm_up(settings: "Settings | dict", log: "_LogFn | None" = None) -> list[st
         wanted = [(m, None) for m in members + vocal_models]
     else:
         wanted = [(model, settings.get("stem") or None)]
-    if settings.get("delimit") and delimit_model():
-        wanted.insert(0, ({"file": delimit_model(), "friendly": "De-limiter"}, None))
     warm = []
     scratch = Path(tempfile.mkdtemp(prefix="uvr-glow-warm-"))
     try:
@@ -2416,12 +2398,6 @@ class _PassProgress:
         self.sub_index = 1
         self.sub_count = 1
         self.sub_name = ""
-        # The part of the bar everything below maps into. A pre-step takes the
-        # first piece and hands the rest to the run that follows it.
-        self._window = (0.0, 1.0)
-
-    def window(self, low: float, high: float) -> None:
-        self._window = (low, high)
 
     def subrun(self, index: int, count: int, name: str = "") -> None:
         self.sub_index = index
@@ -2473,10 +2449,6 @@ class _PassProgress:
 
     def fraction(self, done, total):
         """How far the whole run is, 0..1, from one step's own progress."""
-        low, high = self._window
-        return low + (high - low) * self._run_fraction(done, total)
-
-    def _run_fraction(self, done, total):
         if self.count <= 1 and not self._shared:
             return self.own_fraction(done, total)
         return self._offset + self._size * self.own_fraction(done, total)
@@ -3413,7 +3385,7 @@ def sweep_stale_work() -> None:
     now = time.time()
     root = Path(tempfile.gettempdir())
     for pattern in ("uvr-glow-deepclean-*", "uvr-glow-tta-*", "uvr-glow-bench-*", "uvr-glow-warm-*",
-                    "uvr-glow-blend-*", "uvr-glow-delimit-*"):
+                    "uvr-glow-blend-*"):
         for folder in root.glob(pattern):
             try:
                 if now - folder.stat().st_mtime > STALE_WORK_AGE:
@@ -3484,70 +3456,6 @@ def _progress_aware_tqdm(callback: _ProgressFn):
             return None
 
     return ReportingTqdm
-
-
-# How far below full scale the de-limiter hears the song, and how many windows
-# overlap over each moment. Its output can rise above full scale, because giving
-# the peaks back is its whole job, so it needs the room.
-DELIMIT_INPUT_DB = -12.0
-DELIMIT_OVERLAP = 4
-# Its config leaves out the window length the package looks for, so it is given
-# here: 5 seconds, in steps of the model's 512-sample hop.
-DELIMIT_SEGMENT = 431
-DELIMIT_BAR_SHARE = 0.12
-
-
-def _delimit_input(separator, model_file, input_path, base_name, work, log):
-    """Undo the mastering limiter on the song and return the new file to separate.
-
-    The result keeps its restored peaks by coming down in level as a whole: one
-    gain for the entire song, so nothing is squashed again.
-    """
-    import numpy as np
-    import soundfile as sf
-
-    sr = _run_sample_rate(separator)
-    wave, reason = _input_reference(input_path, separator, sr)
-    if wave is None:
-        raise RuntimeError(f"De-limiter: {reason}")
-    gain = 10.0 ** (DELIMIT_INPUT_DB / 20.0)
-    quiet = Path(work) / "delimit_in.wav"
-    sf.write(str(quiet), (wave * gain).T, sr, subtype="FLOAT")
-
-    output_dir, single_stem = separator.output_dir, separator.output_single_stem
-    try:
-        separator.output_dir = str(work)
-        separator.output_single_stem = None
-        _load_model(separator, model_file, "De-limiter")
-        _point_separator_at(separator, work)
-        instance = separator.model_instance
-        instance.overlap = DELIMIT_OVERLAP
-        instance.pitch_shift = 0
-        instance.override_model_segment_size = True
-        instance.segment_size = DELIMIT_SEGMENT
-        produced = separator.separate(
-            str(quiet), custom_output_names={"Delimit": "delimit_out", "Other": "delimit_rest"}
-        )
-        path = next((Path(work) / Path(p).name for p in produced or [] if Path(p).stem == "delimit_out"), None)
-        if path is None:
-            raise RuntimeError("De-limiter: the model wrote no result")
-        out = _read_stem(path) / gain
-    finally:
-        separator.output_dir = output_dir
-        separator.output_single_stem = single_stem
-
-    if not np.isfinite(out).all():
-        raise RuntimeError("De-limiter: the model returned broken audio")
-    peak = float(np.max(np.abs(out))) if out.size else 0.0
-    drop_db = 0.0
-    if peak > 0.98:
-        drop_db = 20.0 * np.log10(0.98 / peak)
-        out = out * (0.98 / peak)
-    result = Path(work) / f"{base_name}.wav"
-    sf.write(str(result), out.T, sr, subtype="FLOAT")
-    room = f", whole song {drop_db:+.1f} dB to make room for them" if drop_db else ""
-    log(f"De-limiter: peaks restored{room}")
-    return result
 
 
 # How loud the copy the Blend models hear may peak (-12 dB).
@@ -3662,26 +3570,6 @@ def run_separation(
     log: _LogFn | None = None,
     progress: _ProgressFn | None = None,
     activity: _ActivityFn | None = None,
-) -> SeparationResult:
-    """One job, start to finish. The scratch folder only fills when the
-    de-limiter runs, and it goes away however the job ends."""
-    import shutil
-
-    scratch: list[Path] = []
-    try:
-        return _run_separation(job, log, progress, activity, scratch)
-    finally:
-        for folder in scratch:
-            _SCRATCH_DIRS.discard(folder)
-            shutil.rmtree(folder, ignore_errors=True)
-
-
-def _run_separation(
-    job: SeparationJob,
-    log: _LogFn | None,
-    progress: _ProgressFn | None,
-    activity: _ActivityFn | None,
-    scratch: list[Path],
 ) -> SeparationResult:
     log = log or _noop_log
     progress = progress or _noop_progress
@@ -3807,25 +3695,11 @@ def _run_separation(
         if gpushare.claim():
             log("GPU first: ahead of background GPU work, stepping aside for the desktop")
 
-    song_path = input_path
-    if settings.get("delimit"):
-        delimiter = delimit_model()
-        if delimiter is None:
-            log("De-limiter skipped, its model is not in the models folder", "warn")
-        else:
-            folder = Path(tempfile.mkdtemp(prefix="uvr-glow-delimit-")).resolve()
-            scratch.append(folder)
-            _SCRATCH_DIRS.add(folder)
-            reporter.window(0.0, DELIMIT_BAR_SHARE)
-            reporter.start(1, 1, stage="De-limiting")
-            input_path = str(_delimit_input(separator, delimiter, input_path, base_name, folder, log))
-            reporter.window(DELIMIT_BAR_SHARE, 1.0)
-
     if pair:
         result = _blend_run(
             separator, pair, input_path, output_dir, base_name, settings, stem_choice, log, reporter, started
         )
-        copy_metadata(song_path, result["files"], log)
+        copy_metadata(input_path, result["files"], log)
         return result
 
     conflict = deep_clean_conflict(model, stem_choice) if settings.get("deep_clean") else None
@@ -3844,7 +3718,7 @@ def _run_separation(
             result = _deep_clean_run(
                 separator, model, input_path, output_dir, base_name, settings, log, reporter, started
             )
-            copy_metadata(song_path, result.get("files"), log)
+            copy_metadata(input_path, result.get("files"), log)
             return result
         except Exception as exc:
             if is_accelerator_fault(exc):
@@ -3957,7 +3831,7 @@ def _run_separation(
         )
         reporter.tick(1, 1)
 
-    copy_metadata(song_path, files, log)
+    copy_metadata(input_path, files, log)
 
     elapsed = time.time() - started
     log(f"Done in {elapsed:.1f}s")

@@ -22,8 +22,5 @@
     },
     "BS Roformer | Leap Xe Instrumental": {
         "bs_leap_xe_inst.ckpt": "leap_xe_config_inst.yaml"
-    },
-    "BS Roformer | De-limiter by Becruily": {
-        "becruily_delimit.ckpt": "config_becruily_delimit.yaml"
     }
 }

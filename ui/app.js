@@ -11,7 +11,6 @@
     track: null,
     running: false,
     blendMissing: [], // names of Blend's models that are not in the models folder
-    delimitReady: false,
     status: { text: "", kind: "idle" },
   };
 
@@ -76,7 +75,6 @@
 
   // Every on/off row and the engine setting it writes.
   const TOGGLES = [
-    { id: "delimit", key: "delimit" },
     { id: "gpu", key: "gpu" },
     { id: "autocast", key: "autocast" },
     { id: "compile", key: "use_torch_compile" },
@@ -511,12 +509,6 @@
     el("sound-note").textContent =
       sound === "blend" && state.blendMissing.length ? blockedReason() : SOUNDS.find((s) => s.key === sound).note;
     fold(el("model-fold"), sound !== "blend", instant);
-    const delimit = el("delimit");
-    delimit.disabled = !state.delimitReady;
-    delimit.setAttribute("aria-pressed", String(state.delimitReady && !!state.settings.delimit));
-    el("delimit-note").textContent = state.delimitReady
-      ? "Brings back the punch that loud mastering squashed out"
-      : "Needs becruily_delimit.ckpt in the models folder";
     fold(el("stem-fold"), sound !== "deep", instant);
     renderStems();
     renderModels();
@@ -656,7 +648,7 @@
     el("norm").value = s.normalization;
     el("amp").value = s.amplification;
     TOGGLES.forEach(({ id, key }) => {
-      if (id !== "delimit") el(id).setAttribute("aria-pressed", String(!!s[key]));
+      el(id).setAttribute("aria-pressed", String(!!s[key]));
     });
     // all three or none, so a file with one of the three on reads as off until a
     // click settles it
@@ -823,7 +815,6 @@
     state.model = state.models.find((m) => m.file === state.settings.model) || state.models[0] || null;
     state.stem = state.settings.stem ?? null;
     state.blendMissing = payload.blend_missing || [];
-    state.delimitReady = !!payload.delimit_ready;
     alignStem();
     renderTrack();
     renderSettings();
@@ -1339,7 +1330,6 @@
     TOGGLES.forEach(({ id, key }) => {
       el(id).addEventListener("click", () => {
         changeSetting(key, !state.settings[key]);
-        if (id === "delimit") renderMain();
       });
     });
 

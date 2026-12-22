@@ -53,7 +53,6 @@ class StateResult(TypedDict):
     settings: engine.Settings
     track: engine.TrackInfo | None
     blend_missing: list[str]
-    delimit_ready: bool
 
 
 class RunnerState(TypedDict):
@@ -442,7 +441,6 @@ class Api:
             "settings": engine.load_settings(),
             "track": None,
             "blend_missing": engine.blend_models(models)[1],
-            "delimit_ready": engine.delimit_model() is not None,
         }
 
     def _pick_path(

@@ -22,8 +22,6 @@ Drop a song on the window, pick a sound, press **Separate**.
 - **One model** uses only the model you pick.
 - **Deep clean** mixes several models and cleans up leftover vocals. It's the slowest.
 
-**De-limiter** is an extra step before any of the three. It undoes the squashing from loud mastering, so drums get their punch back. The result can come out a little quieter. It needs the De-limiter model from the table below.
-
 Everything else (output folder, file type, glue, overlap, speed) is behind the gear.
 
 ## Models
@@ -39,7 +37,6 @@ Models aren't included. Download the ones you want from their creators and put e
 | BS Roformer HyperACE v2, instrumental and vocals | `bs_roformer_inst_hyperacev2.ckpt`, `bs_roformer_voc_hyperacev2.ckpt`, plus their `.yaml` | see pcunwa, https://huggingface.co/pcunwa |
 | MelBand Roformer Fullness | `Fullness.ckpt`, `Fullness.yaml` | see pcunwa or Gabox |
 | BS Roformer Leap Xe, instrumental | `bs_leap_xe_inst.ckpt`, `leap_xe_config_inst.yaml` | pcunwa, [in the Xe folder](https://huggingface.co/pcunwa/BS-Roformer-Leap/tree/main/Xe) |
-| BS Roformer De-limiter | `becruily_delimit.ckpt`, `config_becruily_delimit.yaml` | Becruily, https://huggingface.co/becruily/bs-roformer-delimit (non-commercial licence, CC BY-NC 4.0) |
 | Demucs v4 (htdemucs) | downloaded automatically when needed | Meta |
 
 The models above show up by their proper names (from `known_models.json`). Any other model works too: put `name.ckpt` and `name.yaml` side by side in `models` and it appears in the list as `name`. If its config has a different name, add the pair to `models/download_checks.json` under `roformer_download_list`, in the same layout as `known_models.json`.

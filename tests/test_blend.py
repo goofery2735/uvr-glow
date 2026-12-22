@@ -1,4 +1,4 @@
-"""Blend and the de-limiter, driven by a fake Separator (no models needed)."""
+"""Blend, driven by a fake Separator (no models needed)."""
 import sys
 from pathlib import Path
 
@@ -56,17 +56,13 @@ class FakeSeparator:
     def separate(self, path, custom_output_names=None):
         wave = sf.read(path, always_2d=True)[0].T
         self.seen.append((self.current, wave))
-        # each model leaves a different amount of voice behind; the de-limiter
-        # hands back something 6 dB hotter than it heard
-        leak = {"bs_roformer_inst_hyperacev2.ckpt": 0.2, "bs_leap_xe_inst.ckpt": 0.0}.get(self.current)
+        # each model leaves a different amount of voice behind
+        leak = {"bs_roformer_inst_hyperacev2.ckpt": 0.2, "bs_leap_xe_inst.ckpt": 0.0}[self.current]
         out = []
         for stem, name in custom_output_names.items():
-            if leak is None:
-                result = wave * 2 if stem == "Delimit" else wave * 0
-            else:
-                scale = np.abs(wave).max() / np.abs(MIX).max()
-                inst = (MUSIC + leak * VOICE) * scale
-                result = wave - inst if stem == "vocals" else inst
+            scale = np.abs(wave).max() / np.abs(MIX).max()
+            inst = (MUSIC + leak * VOICE) * scale
+            result = wave - inst if stem == "vocals" else inst
             sf.write(str(Path(self.output_dir) / f"{name}.wav"), result.T, SR, subtype="FLOAT")
             out.append(f"{name}.wav")
         return out
@@ -128,27 +124,7 @@ def test_blend_says_which_model_is_missing(run, monkeypatch):
         run()
 
 
-def test_the_delimiter_runs_first_and_the_models_hear_its_result(run, monkeypatch, tmp_path):
-    monkeypatch.setattr(engine, "delimit_model", lambda: "becruily_delimit.ckpt")
-    result, logs, bar, fake = run(delimit=True)
-    assert [name for name, _ in fake.seen] == ["becruily_delimit.ckpt", HYPER["file"], LEAP["file"]]
-    # it hears the song 12 dB down, and what comes out is made to fit whole
-    assert np.abs(fake.seen[0][1]).max() == pytest.approx(np.abs(MIX).max() * 10 ** (-12 / 20), rel=1e-4)
-    assert np.abs(fake.seen[1][1]).max() <= 0.981
-    assert any("De-limiter" in line for line in logs)
-    assert bar == sorted(bar) and bar[-1] == 1.0
-    assert all(Path(f).stem.endswith("_song") for f in result["files"])
-    assert not engine._SCRATCH_DIRS
-
-
-def test_a_missing_delimiter_is_said_out_loud_and_the_run_goes_on(run, monkeypatch):
-    monkeypatch.setattr(engine, "delimit_model", lambda: None)
-    result, logs, _, _ = run(delimit=True)
-    assert len(result["files"]) == 2
-    assert any("De-limiter skipped" in line for line in logs)
-
-
-def test_the_delimiter_is_never_offered_as_a_model(tmp_path, monkeypatch):
+def test_a_leftover_delimiter_is_never_offered_as_a_model(tmp_path, monkeypatch):
     for name in ("becruily_delimit", "other_model"):
         (tmp_path / f"{name}.ckpt").write_bytes(b"x")
         (tmp_path / f"{name}.yaml").write_text("training:\n  instruments: [Other, Vocals]\n")
@@ -156,7 +132,6 @@ def test_the_delimiter_is_never_offered_as_a_model(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "DOWNLOAD_CHECKS", tmp_path / "none.json")
     monkeypatch.setattr(engine, "KNOWN_MODELS", tmp_path / "none.json")
     assert [m["file"] for m in engine.list_models()] == ["other_model.ckpt"]
-    assert engine.delimit_model() == "becruily_delimit.ckpt"
 
 
 def test_a_model_dropped_in_the_folder_is_known_to_the_loader(tmp_path, monkeypatch):
@@ -186,7 +161,7 @@ def test_every_scratch_folder_the_engine_makes_is_swept_after_a_stop(tmp_path, m
 
     source = Path(engine.__file__).read_text(encoding="utf-8")
     prefixes = set(re.findall(r'mkdtemp\(prefix="([\w-]+)"', source))
-    assert {"uvr-glow-blend-", "uvr-glow-delimit-"} <= prefixes
+    assert {"uvr-glow-blend-"} <= prefixes
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     old = time.time() - engine.STALE_WORK_AGE - 60
     for prefix in prefixes:
