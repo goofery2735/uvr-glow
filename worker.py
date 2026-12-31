@@ -203,6 +203,26 @@ def _next_command(inbox: "queue.Queue[dict | None]", timeout: float) -> "dict | 
     return pending[-1]
 
 
+def _refresh_std_input() -> None:
+    """Point Windows' own standard input at whatever descriptor 0 is now.
+
+    os.dup2 only does this for console programs. The app runs pythonw.exe, so
+    Windows kept the number of the handle dup2 had closed. Windows reuses those
+    numbers, and starting ffmpeg copies whatever sits there, so jobs failed now
+    and then with "WinError 50" or "WinError 6", depending on what had it.
+    """
+    if sys.platform != "win32":
+        return
+    import ctypes
+    import msvcrt
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.SetStdHandle.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+    std_input = 0xFFFFFFF6  # STD_INPUT_HANDLE, -10
+    if not kernel32.SetStdHandle(std_input, msvcrt.get_osfhandle(0)):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
 def serve() -> int:
     """Stay up between jobs, with the models parked in RAM.
 
@@ -229,6 +249,7 @@ def serve() -> int:
     null = os.open(os.devnull, os.O_RDONLY)
     os.dup2(null, 0)
     os.close(null)
+    _refresh_std_input()
     commands = open(private, "r", encoding="utf-8", errors="replace", closefd=True)
 
     engine.enable_model_pool(True)
