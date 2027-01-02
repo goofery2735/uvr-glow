@@ -289,22 +289,30 @@
     const known = folds.get(node);
     const isOpen = known ? known.open : !node.hidden;
     if (isOpen === open) return;
-    const from = node.hidden ? 0 : node.offsetHeight;
+    // The space the parent leaves around the section travels with it, or everything
+    // below hops by that much when the section appears or goes.
+    const gap = parseFloat(getComputedStyle(node.parentElement).rowGap) || 0;
+    const shut = { height: "0px", marginBottom: `${-gap}px`, opacity: 0 };
+    const now = getComputedStyle(node);
+    const from = node.hidden
+      ? shut
+      : { height: `${node.offsetHeight}px`, marginBottom: now.marginBottom, opacity: now.opacity };
     if (known && known.motion) known.motion.cancel();
     const entry = { open, motion: null };
     folds.set(node, entry);
     node.hidden = false;
-    const to = open ? node.scrollHeight : 0;
     if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      node.style.overflow = "";
       node.hidden = !open;
       return;
     }
+    // offsetHeight, not scrollHeight: that one also counts the closed dropdown's list
+    const to = open ? { height: `${node.offsetHeight}px`, marginBottom: "0px", opacity: 1 } : shut;
     const spring = getComputedStyle(document.documentElement).getPropertyValue("--ease-pop").trim();
     node.style.overflow = "hidden";
-    entry.motion = node.animate(
-      [{ height: `${from}px`, opacity: open ? 0 : 1 }, { height: `${to}px`, opacity: open ? 1 : 0 }],
-      open ? { duration: 460, easing: spring || "ease-out" } : { duration: 220, easing: "ease-out" }
-    );
+    // Opening and closing share one timing, so when one section replaces another
+    // what is below them makes a single move.
+    entry.motion = node.animate([from, to], { duration: 460, easing: spring || "ease-out" });
     entry.motion.onfinish = () => {
       entry.motion = null;
       node.style.overflow = "";
@@ -512,7 +520,7 @@
     fold(el("stem-fold"), sound !== "deep", instant);
     renderStems();
     renderModels();
-    renderModelField();
+    renderModelField(instant);
     renderGo();
   }
 
@@ -538,10 +546,13 @@
     });
   }
 
-  function renderModelField() {
+  function renderModelField(instant) {
     el("model-value").textContent = state.model ? shortName(state.model.friendly) : "No models found";
-    el("model-hint").textContent =
+    const hint =
       currentSound() === "blend" ? "" : blockedReason() || (currentSound() === "deep" ? "This model leads the mix." : "");
+    // the old words stay while the line folds away
+    if (hint) el("model-hint").textContent = hint;
+    fold(el("model-hint-fold"), !!hint, instant);
   }
 
   // Models to mix: the deep-clean members picked by hand, lead first. Tapping a
