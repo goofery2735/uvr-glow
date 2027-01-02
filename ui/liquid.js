@@ -1387,10 +1387,17 @@
           if (m.open) {
             const now = layoutRect(panel);
             if (EDGE_KEYS.some((k) => Math.abs(now[k] - m.home[k]) > 0.5)) {
+              // Something inside grew or shrank (a drawer) while the shape is still moving.
+              // The edge moves with it by as much as it has already travelled, so a panel
+              // that is only wobbling stays on its contents instead of chasing them.
+              EDGE_KEYS.forEach((k) => {
+                const way = m.home[k] - m.seed[k];
+                const done = Math.abs(way) < 1 ? 1 : clamp((e[k].value - m.seed[k]) / way, 0, 1);
+                e[k].value += (now[k] - m.home[k]) * done;
+                if (Motion.live.has(e[k])) e[k].target = now[k];
+              });
               m.home = now;
               m.homeArea = now.width * now.height;
-              // an edge already under way just gets the new aim, velocity kept
-              EDGE_KEYS.forEach((k) => { if (Motion.live.has(e[k])) e[k].target = now[k]; });
             }
           }
           const h = m.home;
@@ -1403,7 +1410,7 @@
           const sx = (Math.max(R, h.right) - boxL) / h.width;
           const sy = (Math.max(B, h.bottom) - boxT) / h.height;
           // outward bulge from each edge's own speed (px/s on screen -> panel pixels)
-          const cap = (v, size) => clamp(v * LIQUID_FLOW.bulge, -size * 0.07, size * 0.07);
+          const cap = (v, size) => clamp(v * LIQUID_FLOW.bulge, -size * 0.045, size * 0.045);
           const bend = {
             left: cap(-e.left.velocity, w) / sx,
             right: cap(e.right.velocity, w) / sx,
@@ -1437,6 +1444,9 @@
           const grown = clamp((w * hh - m.seedArea) / Math.max(m.homeArea - m.seedArea, 1), 0, 1);
           panel.style.opacity = (m.open ? clamp(grown * 12, 0, 1) : clamp(grown * 8, 0, 1)).toFixed(3);
           m.shadow.outer.style.opacity = panel.style.opacity;
+          // What is inside waits until the shape is nearly full size and leaves first, so
+          // the moving edge never slices through words. The stylesheet decides who uses it.
+          panel.style.setProperty("--reveal", clamp((grown - 0.6) / 0.35, 0, 1).toFixed(3));
           GLASS.dirty = true;
         });
       };
@@ -1448,6 +1458,7 @@
         panel.style.transform = "";
         panel.style.transformOrigin = "";
         panel.style.clipPath = "";
+        panel.style.removeProperty("--reveal");
         // the stylesheet keeps a liquid sheet's panel at opacity 0, so landing leaves it shown
         panel.style.opacity = m.open ? "1" : "";
         GLASS.dirty = true;

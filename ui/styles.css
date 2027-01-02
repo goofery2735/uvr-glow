@@ -241,9 +241,11 @@ body.bright .bg::after { background: rgba(0, 0, 0, 0.55); }
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   opacity: 0;
 }
+.sheet-panel > * { opacity: var(--reveal, 1); }
 .sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 8px 20px; }
 .sheet-title { font-size: 17px; font-weight: 700; }
-.sheet-body { padding: 8px 20px 18px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+/* the scrollbar's room is always kept, so opening a drawer never nudges the rows sideways */
+.sheet-body { padding: 8px 9px 18px 20px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; scrollbar-gutter: stable; }
 .sheet-body > * { flex: none; }
 .drawer { border-radius: 18px; background: rgba(255, 255, 255, 0.05); }
 .drawer + .drawer { margin-top: -10px; }

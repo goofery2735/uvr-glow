@@ -1346,10 +1346,36 @@
 
     // one drawer open at a time, so the panel never turns back into a long list
     const drawers = [...sheet.querySelectorAll(".drawer")];
+    const body = sheet.querySelector(".sheet-body");
+    // A drawer shutting above the clicked one would carry it off the top, so the
+    // scroll follows and the clicked row stays under the pointer.
+    let unpin = () => {};
+    const pin = (head) => {
+      unpin();
+      const at = head.offsetTop - body.scrollTop;
+      let live = true;
+      const end = performance.now() + 520;
+      const stop = () => {
+        live = false;
+        body.style.overflowAnchor = "";
+        ["wheel", "pointerdown", "keydown"].forEach((type) => body.removeEventListener(type, stop));
+      };
+      unpin = stop;
+      body.style.overflowAnchor = "none";
+      ["wheel", "pointerdown", "keydown"].forEach((type) => body.addEventListener(type, stop, { passive: true }));
+      const follow = () => {
+        if (!live) return;
+        body.scrollTop = head.offsetTop - at;
+        if (performance.now() < end) requestAnimationFrame(follow);
+        else stop();
+      };
+      requestAnimationFrame(follow);
+    };
     drawers.forEach((drawer) => {
       const head = drawer.querySelector(".drawer-head");
       head.addEventListener("click", () => {
         const opening = head.getAttribute("aria-expanded") !== "true";
+        pin(head);
         drawers.forEach((other) => {
           const on = other === drawer && opening;
           other.querySelector(".drawer-head").setAttribute("aria-expanded", String(on));
@@ -1471,6 +1497,8 @@
     window.Liquid.init({
       palette: DEFAULT_PALETTE,
       easeVar: "--ease",
+      // rows that sit inside a bigger box stay put: shrinking them only slid their words about
+      pressable: "button:not(.dd-field, .drawer-head, .switch-row)",
     });
     setBlobPalette(DEFAULT_PALETTE, DEFAULT_WEIGHTS);
     wireTopLevel();
